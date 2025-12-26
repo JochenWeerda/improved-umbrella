@@ -1,0 +1,74 @@
+# Build artifacts
+build/
+tex/texput.log
+**/*.aux
+**/*.log
+**/*.toc
+
+# Python
+**/__pycache__/
+**/*.pyc
+.venv/
+.venv*/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local backups (keep repo clean; backups stay on disk)
+backups/
+
+# ============================================================================
+# LaTeX Build-Artefakte
+# ============================================================================
+build/
+*.aux
+*.log
+*.toc
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
+*.nav
+*.snm
+*.vrb
+*.bcf
+*.run.xml
+*.idx
+*.ilg
+*.ind
+*.lof
+*.lot
+*.lol
+*.acn
+*.acr
+*.alg
+*.glg
+*.glo
+*.gls
+*.ist
+*.figlist
+*.makefile
+*.figlist
+*.fls
+*.fdb_latexmk
+
+# Backup-Dateien
+*.bak
+*~
+*.swp
+*.swo
+
+# OS-spezifisch
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor-spezifisch
+.vscode/
+.idea/
+

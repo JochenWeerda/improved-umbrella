@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>zeitcode – Cursor Preview (PNG)</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #151922;
+      --text: #e6e6e6;
+      --muted: #a0a7b4;
+      --border: #2a3140;
+      --btn: #232a38;
+      --btnHover: #2d3750;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(15,17,21,0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .title { font-weight: 650; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .spacer { flex: 1; }
+    button, select {
+      background: var(--btn);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+    }
+    button:hover { background: var(--btnHover); }
+    main {
+      padding: 14px;
+    }
+    .grid {
+      display: grid;
+      gap: 12px;
+    }
+    .side {
+      grid-template-columns: 1fr 1fr;
+    }
+    .stack {
+      grid-template-columns: 1fr;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .panel header {
+      position: static;
+      background: transparent;
+      border: 0;
+      padding: 10px 12px;
+    }
+    .imgs {
+      padding: 0 12px 12px 12px;
+      display: grid;
+      gap: 10px;
+    }
+    img {
+      width: 100%;
+      height: auto;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0b0d12;
+    }
+    .err {
+      padding: 12px;
+      color: #ffb4b4;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    code { background: #0b0d12; border: 1px solid var(--border); padding: 2px 6px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">zeitcode – Cursor Preview</div>
+    <div class="muted">PNG‑Fallback (für Browser ohne PDF‑Render)</div>
+    <div class="spacer"></div>
+    <label class="muted">Layout</label>
+    <select id="layout">
+      <option value="side">Nebeneinander</option>
+      <option value="stack">Gestapelt</option>
+    </select>
+    <button id="refresh">Aktualisieren</button>
+  </header>
+
+  <main>
+    <div id="status" class="muted" style="padding: 0 0 12px 2px;"></div>
+    <div id="grid" class="grid side">
+      <section class="panel">
+        <header>
+          <div class="title">Digital (PNG)</div>
+          <div class="muted">build/preview_digital_pXXX.png</div>
+        </header>
+        <div id="digital" class="imgs"></div>
+      </section>
+
+      <section class="panel">
+        <header>
+          <div class="title">Print (PNG)</div>
+          <div class="muted">build/preview_print_pXXX.png</div>
+        </header>
+        <div id="print" class="imgs"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const statusEl = document.getElementById('status');
+    const gridEl = document.getElementById('grid');
+    const layoutSel = document.getElementById('layout');
+    const refreshBtn = document.getElementById('refresh');
+
+    function setStatus(msg) { statusEl.textContent = msg; }
+
+    async function headOk(url) {
+      try {
+        const r = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+        return r.ok;
+      } catch {
+        return false;
+      }
+    }
+
+    function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
+
+    function img(url) {
+      const im = document.createElement('img');
+      im.loading = 'lazy';
+      im.src = url;
+      return im;
+    }
+
+    function errorBox(text) {
+      const d = document.createElement('div');
+      d.className = 'err';
+      d.innerHTML = text;
+      return d;
+    }
+
+    async function loadStrip(container, prefix) {
+      clear(container);
+      const t = Date.now();
+
+      // Rendered previews typically include first N pages and last N pages.
+      // We probe sequentially until we hit enough misses.
+      let hits = 0;
+      let misses = 0;
+      const maxProbe = 60;
+
+      for (let p = 1; p <= maxProbe; p++) {
+        const url = `build/${prefix}_p${String(p).padStart(3,'0')}.png?t=${t}`;
+        // eslint-disable-next-line no-await-in-loop
+        const ok = await headOk(url);
+        if (ok) {
+          container.appendChild(img(url));
+          hits++;
+        } else {
+          misses++;
+        }
+        if (hits >= 24 && misses >= 10) break;
+      }
+
+      if (hits === 0) {
+        container.appendChild(errorBox(
+          `Keine PNG‑Previews gefunden.<br><br>
+           Erwartet: <code>build/${prefix}_p001.png</code> ...<br>
+           Starte Preview via <code>start_preview.ps1</code> (rendert PNGs automatisch).`
+        ));
+      }
+      return hits;
+    }
+
+    async function refreshAll() {
+      setStatus('Lade PNG‑Previews ...');
+      const digital = document.getElementById('digital');
+      const print = document.getElementById('print');
+      const d = await loadStrip(digital, 'preview_digital');
+      const p = await loadStrip(print, 'preview_print');
+      setStatus(`OK: Digital=${d} Bilder, Print=${p} Bilder`);
+    }
+
+    layoutSel.addEventListener('change', () => {
+      const v = layoutSel.value;
+      gridEl.className = `grid ${v === 'stack' ? 'stack' : 'side'}`;
+    });
+    refreshBtn.addEventListener('click', refreshAll);
+
+    refreshAll();
+  </script>
+</body>
+</html>
+
+
